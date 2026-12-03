@@ -36,6 +36,10 @@ class _QuickAddSheetState extends State<_QuickAddSheet> {
   String? _groupId;
   String? _payerId;
   Set<String> _sharers = {};
+
+  /// "Paid for them": the payer has no share; the people picked owe the
+  /// full amount.
+  bool _paidFor = false;
   bool _saving = false;
 
   String? get _myUid => FirebaseAuth.instance.currentUser?.uid;
@@ -62,7 +66,14 @@ class _QuickAddSheetState extends State<_QuickAddSheet> {
     final me = g.people.firstWhereOrNull((p) => p.uid == _myUid);
     _payerId = (me ?? g.people.first).id;
     _sharers = g.people.map((p) => p.id).toSet();
+    _paidFor = false;
   }
+
+  /// Everyone who can be picked as a sharer right now.
+  Set<String> _pool(Trip g) => g.people
+      .where((p) => !_paidFor || p.id != _payerId)
+      .map((p) => p.id)
+      .toSet();
 
   double get _value =>
       double.tryParse(_amount.text.replaceAll(',', '').trim()) ?? 0;
@@ -80,7 +91,7 @@ class _QuickAddSheetState extends State<_QuickAddSheet> {
     }
     setState(() => _saving = true);
     try {
-      final everyone = _sharers.length == g.people.length;
+      final everyone = !_paidFor && _sharers.length == g.people.length;
       await TripController.to.addPayment(
         g.id,
         personId: _payerId!,
@@ -249,25 +260,60 @@ class _QuickAddSheetState extends State<_QuickAddSheet> {
                     label: Text(p.uid == _myUid ? 'You' : Fmt.firstName(p.name)),
                     selected: p.id == _payerId,
                     showCheckmark: false,
-                    onSelected: (_) => setState(() => _payerId = p.id),
+                    onSelected: (_) => setState(() {
+                      _payerId = p.id;
+                      if (_paidFor) _sharers.remove(p.id);
+                    }),
                   ),
               ],
             ),
 
             // ---- For whom ------------------------------------------------
             const SizedBox(height: AppSpacing.lg),
+            Wrap(
+              spacing: 8,
+              children: [
+                ChoiceChip(
+                  avatar: Icon(Icons.call_split_rounded,
+                      size: 18, color: AppColors.primary),
+                  label: const Text('Split equally'),
+                  selected: !_paidFor,
+                  showCheckmark: false,
+                  onSelected: (_) => setState(() {
+                    _paidFor = false;
+                    if (_sharers.isEmpty) _sharers = _pool(g);
+                  }),
+                ),
+                ChoiceChip(
+                  avatar: Icon(Icons.volunteer_activism_outlined,
+                      size: 18, color: AppColors.primary),
+                  label: const Text('Paid for them'),
+                  selected: _paidFor,
+                  showCheckmark: false,
+                  onSelected: (_) => setState(() {
+                    _paidFor = true;
+                    _sharers.remove(_payerId);
+                  }),
+                ),
+              ],
+            ),
+            const SizedBox(height: AppSpacing.sm),
             Row(
               children: [
-                Expanded(child: Text('Split between', style: label)),
+                Expanded(
+                  child: Text(
+                    _paidFor ? 'Paid for (they owe it all)' : 'Split between',
+                    style: label,
+                  ),
+                ),
                 TextButton(
                   onPressed: () => setState(() {
-                    _sharers = _sharers.length == g.people.length
-                        ? {}
-                        : g.people.map((p) => p.id).toSet();
+                    final pool = _pool(g);
+                    _sharers = _sharers.containsAll(pool) ? {} : pool;
                   }),
-                  child: Text(_sharers.length == g.people.length
+                  child: Text(_sharers.containsAll(_pool(g))
                       ? 'Clear'
-                      : 'Everyone'),
+                      : (_paidFor ? 'Everyone else' : 'Everyone')),
                 ),
               ],
             ),
@@ -276,6 +322,7 @@ class _QuickAddSheetState extends State<_QuickAddSheet> {
               runSpacing: 8,
               children: [
                 for (final p in g.people)
+                  if (!_paidFor || p.id != _payerId)
                   FilterChip(
                     label: Text(p.uid == _myUid ? 'You' : Fmt.firstName(p.name)),
                     selected: _sharers.contains(p.id),
@@ -368,7 +415,21 @@ class _Preview extends StatelessWidget {
       final iShare = me != null && sharers.contains(me.id);
       final payer = group.nameOf(payerId!);
       final eachTxt = Fmt.money(each / 100, currencyCode: cur);
-      if (iPaid) {
+      final soloId = sharers.length == 1 ? sharers.first : null;
+      if (soloId != null && soloId != payerId) {
+        // One person owes the whole amount.
+        final full = Fmt.money(cents / 100, currencyCode: cur);
+        if (iPaid) {
+          text = '${Fmt.firstName(group.nameOf(soloId))} owes you the full $full';
+          color = AppColors.positive;
+        } else if (iShare) {
+          text = 'You owe ${Fmt.firstName(payer)} the full $full';
+          color = AppColors.negative;
+        } else {
+          text = '${Fmt.firstName(group.nameOf(soloId))} owes '
+              '${Fmt.firstName(payer)} the full $full';
+        }
+      } else if (iPaid) {
         final back = cents - (iShare ? each : 0);
         text = back > 0
             ? '$eachTxt each · you get back ${Fmt.money(back / 100, currencyCode: cur)}'

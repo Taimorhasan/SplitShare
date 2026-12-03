@@ -54,6 +54,13 @@ class _TripDetailScreenState extends State<TripDetailScreen> {
 
   String _splitLabel(Trip trip, TripPayment pay) {
     final sharers = pay.sharers(trip.people);
+    if (!sharers.contains(pay.personId)) {
+      // Paid for others: they owe the full amount.
+      if (sharers.length <= 3) {
+        return 'paid for ${sharers.map((id) => Fmt.firstName(trip.nameOf(id))).join(', ')}';
+      }
+      return 'paid for ${sharers.length} people';
+    }
     if (sharers.length == trip.people.length) return 'split between everyone';
     if (sharers.length <= 3) {
       return 'split: ${sharers.map((id) => Fmt.firstName(trip.nameOf(id))).join(', ')}';
@@ -1287,7 +1294,26 @@ class _PaymentSheetState extends State<_PaymentSheet> {
   late Set<String> _among = widget.edit == null
       ? widget.trip.people.map((p) => p.id).toSet()
       : widget.edit!.sharers(widget.trip.people).toSet();
+
+  /// "Paid for them": the payer has no share, so the people picked owe the
+  /// whole amount (one person owes all of it; several split it).
+  late bool _paidFor = widget.edit != null &&
+      !widget.edit!.sharers(widget.trip.people).contains(widget.edit!.personId);
   bool _saving = false;
+
+  void _setPaidFor(bool on) => setState(() {
+        _paidFor = on;
+        if (on) {
+          if (_payerId != null) _among.remove(_payerId);
+        } else if (_among.isEmpty) {
+          _among = _people.map((p) => p.id).toSet();
+        }
+      });
+
+  void _setPayer(String id) => setState(() {
+        _payerId = id;
+        if (_paidFor) _among.remove(id);
+      });
 
   List<TripPerson> get _people => widget.trip.people;
   bool get _everyone => _among.length == _people.length;
@@ -1315,7 +1341,9 @@ class _PaymentSheetState extends State<_PaymentSheet> {
       return;
     }
     if (_among.isEmpty) {
-      AppToast.warning('Pick at least one person to split it between.');
+      AppToast.warning(_paidFor
+          ? 'Pick who this was paid for.'
+          : 'Pick at least one person to split it between.');
       return;
     }
     if (!(_form.currentState?.validate() ?? false)) return;
@@ -1343,6 +1371,7 @@ class _PaymentSheetState extends State<_PaymentSheet> {
           _amount.clear();
           _note.clear();
           _payerId = null;
+          _paidFor = false;
           _among = _people.map((p) => p.id).toSet();
         });
       } else {
@@ -1387,6 +1416,35 @@ class _PaymentSheetState extends State<_PaymentSheet> {
         ),
       );
 
+  String _splitSummary(int cents, num each, String currency) {
+    if (_among.isEmpty) {
+      return _paidFor ? 'Pick who this was paid for' : 'Pick who shares this payment';
+    }
+    final payer = _payerId == null ? null : Fmt.firstName(widget.trip.nameOf(_payerId!));
+    final names = [
+      for (final p in _people)
+        if (_among.contains(p.id)) Fmt.firstName(p.name),
+    ];
+    final money = Fmt.money(cents / 100, currencyCode: currency);
+    if (_paidFor) {
+      final to = payer == null ? '' : ' $payer';
+      if (names.length == 1) {
+        return cents == 0
+            ? '${names.first} owes$to the full amount'
+            : '${names.first} owes$to the full $money';
+      }
+      return cents == 0
+          ? '${names.length} people share the full amount'
+          : '${Fmt.money(each.toDouble(), currencyCode: currency)} each · '
+              '${names.join(', ')} owe$to';
+    }
+    return cents == 0
+        ? 'Split equally between ${_among.length} '
+            '${_among.length == 1 ? 'person' : 'people'}'
+        : '${Fmt.money(each.toDouble(), currencyCode: currency)} each · '
+            '${_everyone ? 'everyone' : '${_among.length} people'}';
+  }
+
   @override
   Widget build(BuildContext context) {
     final currency = widget.trip.currencyCode;
@@ -1416,7 +1474,7 @@ class _PaymentSheetState extends State<_PaymentSheet> {
                   return _PersonTile(
                     person: p,
                     selected: p.id == _payerId,
-                    onTap: () => setState(() => _payerId = p.id),
+                    onTap: () => _setPayer(p.id),
                   );
                 },
               ),
@@ -1469,14 +1527,25 @@ class _PaymentSheetState extends State<_PaymentSheet> {
             ),
             const SizedBox(height: AppSpacing.lg),
 
-            // 3. Split between
+            // 3. Who it was for
+            _label('3. How is it shared?'),
+            _SplitModeToggle(paidFor: _paidFor, onChanged: _setPaidFor),
+            const SizedBox(height: AppSpacing.md),
             _label(
-              '3. Split between',
+              _paidFor ? 'Paid for' : 'Split between',
               trailing: TextButton(
                 onPressed: () => setState(() {
-                  _among = _everyone ? <String>{} : _people.map((p) => p.id).toSet();
+                  final pool = _people
+                      .where((p) => !_paidFor || p.id != _payerId)
+                      .map((p) => p.id)
+                      .toSet();
+                  _among = _among.containsAll(pool) ? <String>{} : pool;
                 }),
-                child: Text(_everyone ? 'Clear' : 'Everyone'),
+                child: Text(_among.containsAll(_people
+                        .where((p) => !_paidFor || p.id != _payerId)
+                        .map((p) => p.id))
+                    ? 'Clear'
+                    : (_paidFor ? 'Everyone else' : 'Everyone')),
               ),
             ),
             Wrap(
@@ -1484,21 +1553,22 @@ class _PaymentSheetState extends State<_PaymentSheet> {
               runSpacing: 10,
               children: [
                 for (final p in _people)
-                  _PersonTile(
-                    person: p,
-                    selected: _among.contains(p.id),
-                    tint: AppColors.positive,
-                    onTap: () => setState(() {
-                      _among.contains(p.id) ? _among.remove(p.id) : _among.add(p.id);
-                    }),
-                  ),
+                  if (!_paidFor || p.id != _payerId)
+                    _PersonTile(
+                      person: p,
+                      selected: _among.contains(p.id),
+                      tint: AppColors.positive,
+                      onTap: () => setState(() {
+                        _among.contains(p.id) ? _among.remove(p.id) : _among.add(p.id);
+                      }),
+                    ),
               ],
             ),
             const SizedBox(height: AppSpacing.md),
             AnimatedSwitcher(
               duration: AppMotion.fast,
               child: Container(
-                key: ValueKey('$cents-${_among.length}'),
+                key: ValueKey('$cents-${_among.length}-$_paidFor-$_payerId'),
                 width: double.infinity,
                 padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
                 decoration: BoxDecoration(
@@ -1507,18 +1577,16 @@ class _PaymentSheetState extends State<_PaymentSheet> {
                 ),
                 child: Row(
                   children: [
-                    Icon(Icons.call_split_rounded,
-                        color: AppColors.primary, size: 20),
+                    Icon(
+                        _paidFor
+                            ? Icons.volunteer_activism_outlined
+                            : Icons.call_split_rounded,
+                        color: AppColors.primary,
+                        size: 20),
                     const SizedBox(width: 10),
                     Expanded(
                       child: Text(
-                        _among.isEmpty
-                            ? 'Pick who shares this payment'
-                            : cents == 0
-                                ? 'Split equally between ${_among.length} '
-                                    '${_among.length == 1 ? 'person' : 'people'}'
-                                : '${Fmt.money(each, currencyCode: currency)} each · '
-                                    '${_everyone ? 'everyone' : '${_among.length} people'}',
+                        _splitSummary(cents, each, currency),
                         style: TextStyle(
                           fontSize: 13.5,
                           fontWeight: FontWeight.w700,
@@ -1568,6 +1636,72 @@ class _PaymentSheetState extends State<_PaymentSheet> {
           ],
         ),
       ),
+    );
+  }
+}
+
+/// "Split equally" (the payer has a share too) vs "Paid for them" (the
+/// people picked owe the whole amount).
+class _SplitModeToggle extends StatelessWidget {
+  final bool paidFor;
+  final ValueChanged<bool> onChanged;
+  const _SplitModeToggle({required this.paidFor, required this.onChanged});
+
+  @override
+  Widget build(BuildContext context) {
+    Widget option(bool value, IconData icon, String title, String sub) {
+      final on = paidFor == value;
+      return Expanded(
+        child: Semantics(
+          button: true,
+          selected: on,
+          label: '$title. $sub',
+          excludeSemantics: true,
+          child: Pressable(
+            onTap: () => onChanged(value),
+            child: AnimatedContainer(
+              duration: AppMotion.fast,
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: on ? AppColors.primaryLight : AppColors.surface,
+                borderRadius: BorderRadius.circular(AppRadius.md),
+                border: Border.all(
+                  color: on ? AppColors.primary : AppColors.border,
+                  width: on ? 1.6 : 1,
+                ),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Icon(icon,
+                      size: 20,
+                      color: on ? AppColors.primary : AppColors.textSecondary),
+                  const SizedBox(height: 6),
+                  Text(title,
+                      style: TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w800,
+                          color: AppColors.textPrimary)),
+                  const SizedBox(height: 2),
+                  Text(sub,
+                      style: TextStyle(
+                          fontSize: 12, color: AppColors.textSecondary)),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+
+    return Row(
+      children: [
+        option(false, Icons.call_split_rounded, 'Split equally',
+            'Everyone picked pays a share'),
+        const SizedBox(width: 10),
+        option(true, Icons.volunteer_activism_outlined, 'Paid for them',
+            'They owe the full amount'),
+      ],
     );
   }
 }

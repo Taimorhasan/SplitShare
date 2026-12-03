@@ -208,6 +208,37 @@ void main() {
       expect(plan.map((t) => t.toString()).toSet(), {'Ali→Ahad:30000', 'Usman→Ahad:30000'});
     });
 
+    test('paid for them: one person owes the full amount', () {
+      final cab = TripPayment(
+        id: 'cab',
+        personId: 'Ahad',
+        cents: 100000,
+        at: DateTime(2026),
+        splitAmong: const ['Ali'],
+      );
+      final s = TripMath.summarise(people, [cab], const []);
+      final bal = {for (final x in s) x.person.id: x.balanceCents};
+      expect(bal['Ahad'], 100000);
+      expect(bal['Ali'], -100000);
+      final plan = TripMath.pairwisePlan(TripMath.pairs(people, [cab], const []));
+      expect(plan.map((t) => t.toString()).toSet(), {'Ali→Ahad:100000'});
+    });
+
+    test('paid for them: several people share the full amount', () {
+      final tickets = TripPayment(
+        id: 'tickets',
+        personId: 'Ahad',
+        cents: 90000,
+        at: DateTime(2026),
+        splitAmong: const ['Ali', 'Usman'],
+      );
+      final s = TripMath.summarise(people, [tickets], const []);
+      final share = {for (final x in s) x.person.id: x.shareCents};
+      expect(share['Ahad'], 0);
+      expect(share['Ali'], 45000);
+      expect(share['Usman'], 45000);
+    });
+
     test('paying each pair back settles everything', () {
       final plan = TripMath.pairwisePlan(TripMath.pairs(people, payments, const []));
       final paid = [
