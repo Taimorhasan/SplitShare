@@ -11,6 +11,7 @@ import '../../controllers/shell_controller.dart';
 import '../../controllers/trip_controller.dart';
 import '../../core/ui.dart';
 import '../groups/group_list.dart' show GroupsHub;
+import 'widgets/payment_requests.dart';
 import 'widgets/history.dart';
 
 /// Home tab: your name, the balance card, then who owes whom.
@@ -57,6 +58,8 @@ class DashboardScreen extends StatelessWidget {
             padding: const EdgeInsets.only(bottom: AppSpacing.xxxl * 2),
             children: [
               const FadeSlideIn(child: _Header()),
+              // Payments waiting for a yes/no, above everything else.
+              const PaymentRequestsPanel(),
               AnimatedSwitcher(
                 duration: AppMotion.normal,
                 switchInCurve: AppMotion.curve,

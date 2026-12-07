@@ -114,6 +114,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
           AppNav.openExpense(expenseId);
         }
       case 'payment':
+      case 'payment_request':
       case 'reminder':
         openPerson(fromUid ?? data['fromUid']?.toString());
       case 'group':
@@ -285,7 +286,7 @@ class _NotificationRow extends StatelessWidget {
     final message = (n['message'] ?? '').toString();
 
     return Material(
-      color: AppColors.background,
+      type: MaterialType.transparency,
       child: InkWell(
         onTap: onTap,
         child: Padding(

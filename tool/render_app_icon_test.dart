@@ -100,7 +100,7 @@ void main() {
     );
     await _render(
       tester,
-      Container(color: AppLogo.brand),
+      const AppLogoTile(size: _size),
       'assets/icon/app_icon_background.png',
     );
 

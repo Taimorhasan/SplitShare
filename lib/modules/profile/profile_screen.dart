@@ -1,3 +1,4 @@
+import 'package:package_info_plus/package_info_plus.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
@@ -10,6 +11,7 @@ import '../../controllers/notification_controller.dart';
 import '../../controllers/profile_controller.dart';
 import '../../controllers/shell_controller.dart';
 import '../../controllers/theme_controller.dart';
+import '../../core/update_checker.dart';
 import '../../core/ui.dart';
 
 /// Profile tab: the user's identity, quick stats and app settings.
@@ -23,6 +25,15 @@ class ProfileScreen extends StatefulWidget {
 class _ProfileScreenState extends State<ProfileScreen> {
   ProfileController get _profile => ProfileController.to;
   bool _exporting = false;
+  String _version = '';
+
+  @override
+  void initState() {
+    super.initState();
+    PackageInfo.fromPlatform().then((info) {
+      if (mounted) setState(() => _version = info.version);
+    }).catchError((_) {});
+  }
 
   /// Human name of the social provider the user signed in with.
   String get _providerName {
@@ -130,7 +141,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
               Text('SplitShare', style: Theme.of(context).textTheme.titleLarge),
               const SizedBox(height: AppSpacing.xs),
               Text(
-                'Version 1.0.0',
+                _version.isEmpty ? 'SplitShare' : 'Version $_version',
                 style: TextStyle(
                   color: AppColors.textSecondary,
                   fontSize: 13.5,
@@ -156,7 +167,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   showLicensePage(
                     context: context,
                     applicationName: 'SplitShare',
-                    applicationVersion: '1.0.0',
+                    applicationVersion: _version,
                     applicationIcon: const Padding(
                       padding: EdgeInsets.all(12),
                       child: AppLogo(size: 56, withShadow: false),
@@ -186,7 +197,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
   Widget build(BuildContext context) {
     final hasPassword = AuthController.instance.hasPasswordProvider;
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: Colors.transparent,
       body: SafeArea(
         bottom: false,
         child: SingleChildScrollView(
@@ -354,9 +365,17 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       onTap: () => Get.toNamed(AppRoutes.help),
                     ),
                     AppListTile(
+                      icon: Icons.system_update_rounded,
+                      title: 'Check for updates',
+                      subtitle: _version.isEmpty
+                          ? 'Get the newest version'
+                          : 'You have version $_version',
+                      onTap: () => UpdateChecker.check(manual: true),
+                    ),
+                    AppListTile(
                       icon: Icons.info_outline_rounded,
                       title: 'About SplitShare',
-                      subtitle: 'Version 1.0.0',
+                      subtitle: _version.isEmpty ? null : 'Version $_version',
                       onTap: _showAbout,
                     ),
                   ],

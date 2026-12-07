@@ -73,7 +73,7 @@ class _ExpenseDetailScreenState extends State<ExpenseDetailScreen> {
   Widget build(BuildContext context) {
     if (_stream == null) {
       return Scaffold(
-        backgroundColor: AppColors.background,
+        backgroundColor: Colors.transparent,
         appBar: const AppTopBar(title: 'Expense'),
         body: EmptyState(
           icon: Icons.receipt_long_rounded,
@@ -114,7 +114,7 @@ class _ExpenseDetailScreenState extends State<ExpenseDetailScreen> {
         }
 
         return Scaffold(
-          backgroundColor: AppColors.background,
+          backgroundColor: Colors.transparent,
           appBar: AppTopBar(
             title: isPayment ? 'Payment' : 'Expense',
             actions: [

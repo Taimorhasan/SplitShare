@@ -168,9 +168,9 @@ class AppIconButton extends StatelessWidget {
         width: size,
         height: size,
         decoration: BoxDecoration(
-          color: background ?? AppColors.surface,
+          color: background ?? AppColors.glass,
           borderRadius: BorderRadius.circular(AppRadius.md),
-          border: background == null ? Border.all(color: AppColors.border) : null,
+          border: background == null ? Border.all(color: AppColors.glassBorder) : null,
         ),
         child: Stack(
           clipBehavior: Clip.none,

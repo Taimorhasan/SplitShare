@@ -148,7 +148,8 @@ class AppTheme {
       brightness: brightness,
       fontFamily: fontFamily,
       colorScheme: scheme,
-      scaffoldBackgroundColor: AppColors.background,
+      // Pages are see-through: GlassBackdrop paints the page colour + glows.
+      scaffoldBackgroundColor: Colors.transparent,
       canvasColor: AppColors.background,
       textTheme: textTheme,
       splashFactory: InkRipple.splashFactory,
@@ -159,7 +160,7 @@ class AppTheme {
         selectionHandleColor: AppColors.primary,
       ),
       appBarTheme: AppBarTheme(
-        backgroundColor: AppColors.background,
+        backgroundColor: Colors.transparent,
         surfaceTintColor: Colors.transparent,
         elevation: 0,
         scrolledUnderElevation: 0,

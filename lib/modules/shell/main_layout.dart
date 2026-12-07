@@ -1,8 +1,11 @@
+import 'dart:ui' show ImageFilter;
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
 import '../../controllers/friend_controller.dart';
 import '../../controllers/shell_controller.dart';
+import '../../core/update_checker.dart';
 import '../../core/ui.dart';
 import 'quick_add_sheet.dart';
 import '../home/dashboard_screen.dart';
@@ -36,6 +39,8 @@ class _MainLayoutState extends State<MainLayout> {
     super.initState();
     if (widget.initialIndex != 0) _shell.index.value = widget.initialIndex;
     _pager = PageController(initialPage: _shell.index.value);
+    // Quietly look for a newer release a few seconds after opening.
+    Future.delayed(const Duration(seconds: 4), UpdateChecker.check);
     _worker = ever<int>(_shell.index, _slideTo);
   }
 
@@ -73,11 +78,11 @@ class _MainLayoutState extends State<MainLayout> {
   }
 
   Widget _build(int i) => switch (i) {
-        1 => const GroupsScreen(),
-        2 => const FriendsScreen(),
-        3 => const ProfileScreen(),
-        _ => const DashboardScreen(),
-      };
+    1 => const GroupsScreen(),
+    2 => const FriendsScreen(),
+    3 => const ProfileScreen(),
+    _ => const DashboardScreen(),
+  };
 
   @override
   Widget build(BuildContext context) {
@@ -89,25 +94,25 @@ class _MainLayoutState extends State<MainLayout> {
           if (!didPop && index != 0) _shell.select(AppTab.home);
         },
         child: AnnotatedRegion<SystemUiOverlayStyle>(
-          value: (AppColors.isDark
-                  ? SystemUiOverlayStyle.light
-                  : SystemUiOverlayStyle.dark)
-              .copyWith(
-            statusBarColor: Colors.transparent,
-            systemNavigationBarColor: AppColors.background,
-            systemNavigationBarIconBrightness:
-                AppColors.isDark ? Brightness.light : Brightness.dark,
-          ),
+          value:
+              (AppColors.isDark
+                      ? SystemUiOverlayStyle.light
+                      : SystemUiOverlayStyle.dark)
+                  .copyWith(
+                    statusBarColor: Colors.transparent,
+                    systemNavigationBarColor: AppColors.background,
+                    systemNavigationBarIconBrightness: AppColors.isDark
+                        ? Brightness.light
+                        : Brightness.dark,
+                  ),
           child: Scaffold(
-            backgroundColor: AppColors.background,
+            backgroundColor: Colors.transparent,
             extendBody: false,
             body: PageView.builder(
               controller: _pager,
               itemCount: 4,
               onPageChanged: _onSwiped,
-              physics: const PageScrollPhysics(
-                parent: ClampingScrollPhysics(),
-              ),
+              physics: const PageScrollPhysics(parent: ClampingScrollPhysics()),
               itemBuilder: (_, i) => _KeepAlive(child: _build(i)),
             ),
             bottomNavigationBar: _BottomBar(
@@ -157,78 +162,97 @@ class _BottomBar extends StatelessWidget {
   Widget build(BuildContext context) {
     final requests = Get.find<FriendController>().friendRequests;
     return ColoredBox(
-      color: AppColors.background,
+      color: Colors.transparent,
       child: SafeArea(
         top: false,
         child: Padding(
           padding: const EdgeInsets.fromLTRB(16, 6, 16, 10),
           child: Center(
             heightFactor: 1,
-            child: Container(
-              height: 62,
-              constraints: const BoxConstraints(maxWidth: 360),
-              padding: const EdgeInsets.symmetric(horizontal: 8),
-              decoration: BoxDecoration(
-                color: AppColors.nav,
-                borderRadius: BorderRadius.circular(31),
-              ),
-              child: Row(
-                children: [
-                  _NavItem(
-                    icon: Icons.home_outlined,
-                    activeIcon: Icons.home_rounded,
-                    label: 'Home',
-                    selected: index == 0,
-                    onTap: () => onSelect(0),
+            // The one live-blur surface: small, so it stays smooth.
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(31),
+              child: BackdropFilter(
+                filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
+                child: Container(
+                  height: 62,
+                  constraints: const BoxConstraints(maxWidth: 360),
+                  padding: const EdgeInsets.symmetric(horizontal: 8),
+                  decoration: BoxDecoration(
+                    color: AppColors.nav.withValues(
+                      alpha: AppColors.isDark ? 0.55 : 0.72,
+                    ),
+                    borderRadius: BorderRadius.circular(31),
+                    border: Border.all(
+                      color: Colors.white.withValues(
+                        alpha: AppColors.isDark ? 0.14 : 0.18,
+                      ),
+                    ),
                   ),
-                  _NavItem(
-                    icon: Icons.groups_outlined,
-                    activeIcon: Icons.groups_rounded,
-                    label: 'Groups',
-                    selected: index == 1,
-                    onTap: () => onSelect(1),
-                  ),
-                  Expanded(
-                    child: Center(
-                      child: Tooltip(
-                        message: 'Quick add',
-                        child: Semantics(
-                          button: true,
-                          label: 'Quick add',
-                          excludeSemantics: true,
-                          child: Pressable(
-                            onTap: QuickAdd.show,
-                            child: Container(
-                              width: 58,
-                              height: 46,
-                              decoration: BoxDecoration(
-                                color: AppColors.accent,
-                                borderRadius: BorderRadius.circular(23),
+                  child: Row(
+                    children: [
+                      _NavItem(
+                        icon: Icons.home_outlined,
+                        activeIcon: Icons.home_rounded,
+                        label: 'Home',
+                        selected: index == 0,
+                        onTap: () => onSelect(0),
+                      ),
+                      _NavItem(
+                        icon: Icons.groups_outlined,
+                        activeIcon: Icons.groups_rounded,
+                        label: 'Groups',
+                        selected: index == 1,
+                        onTap: () => onSelect(1),
+                      ),
+                      Expanded(
+                        child: Center(
+                          child: Tooltip(
+                            message: 'Quick add',
+                            child: Semantics(
+                              button: true,
+                              label: 'Quick add',
+                              excludeSemantics: true,
+                              child: Pressable(
+                                onTap: QuickAdd.show,
+                                child: Container(
+                                  width: 58,
+                                  height: 46,
+                                  decoration: BoxDecoration(
+                                    color: AppColors.accent,
+                                    borderRadius: BorderRadius.circular(23),
+                                  ),
+                                  child: Icon(
+                                    Icons.add_rounded,
+                                    color: AppColors.onAccent,
+                                    size: 28,
+                                  ),
+                                ),
                               ),
-                              child: Icon(Icons.add_rounded,
-                                  color: AppColors.onAccent, size: 28),
                             ),
                           ),
                         ),
                       ),
-                    ),
+                      Obx(
+                        () => _NavItem(
+                          icon: Icons.people_alt_outlined,
+                          activeIcon: Icons.people_alt_rounded,
+                          label: 'Friends',
+                          selected: index == 2,
+                          badge: requests.length,
+                          onTap: () => onSelect(2),
+                        ),
+                      ),
+                      _NavItem(
+                        icon: Icons.person_outline_rounded,
+                        activeIcon: Icons.person_rounded,
+                        label: 'Profile',
+                        selected: index == 3,
+                        onTap: () => onSelect(3),
+                      ),
+                    ],
                   ),
-                  Obx(() => _NavItem(
-                        icon: Icons.people_alt_outlined,
-                        activeIcon: Icons.people_alt_rounded,
-                        label: 'Friends',
-                        selected: index == 2,
-                        badge: requests.length,
-                        onTap: () => onSelect(2),
-                      )),
-                  _NavItem(
-                    icon: Icons.person_outline_rounded,
-                    activeIcon: Icons.person_rounded,
-                    label: 'Profile',
-                    selected: index == 3,
-                    onTap: () => onSelect(3),
-                  ),
-                ],
+                ),
               ),
             ),
           ),
@@ -294,13 +318,18 @@ class _NavItem extends StatelessWidget {
                         right: 8,
                         top: 6,
                         child: Container(
-                          constraints:
-                              const BoxConstraints(minWidth: 16, minHeight: 16),
+                          constraints: const BoxConstraints(
+                            minWidth: 16,
+                            minHeight: 16,
+                          ),
                           padding: const EdgeInsets.symmetric(horizontal: 4),
                           decoration: BoxDecoration(
                             color: AppColors.accent,
                             borderRadius: BorderRadius.circular(8),
-                            border: Border.all(color: AppColors.nav, width: 1.5),
+                            border: Border.all(
+                              color: AppColors.nav,
+                              width: 1.5,
+                            ),
                           ),
                           alignment: Alignment.center,
                           child: Text(

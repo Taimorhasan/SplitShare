@@ -86,7 +86,7 @@ class _GroupDetailScreenState extends State<GroupDetailScreen>
           final text = snap.error.toString();
           if (text.contains('permission-denied')) return _unavailable();
           return Scaffold(
-            backgroundColor: AppColors.background,
+            backgroundColor: Colors.transparent,
             appBar: AppTopBar(title: (_initial?['name'] ?? 'Group').toString()),
             body: ErrorState(
               title: 'Couldn\'t load this group',
@@ -108,7 +108,7 @@ class _GroupDetailScreenState extends State<GroupDetailScreen>
 
   Widget _unavailable() {
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: Colors.transparent,
       appBar: const AppTopBar(title: 'Group'),
       body: EmptyState(
         icon: Icons.group_off_rounded,
@@ -134,7 +134,7 @@ class _GroupDetailScreenState extends State<GroupDetailScreen>
     final name = (group['name'] ?? 'Group').toString();
 
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: Colors.transparent,
       body: NestedScrollView(
         headerSliverBuilder: (context, _) => [
           SliverAppBar(

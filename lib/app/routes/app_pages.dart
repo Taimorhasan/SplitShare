@@ -22,6 +22,7 @@ import '../../modules/auth/signup_screen.dart';
 import '../../modules/auth/splash_screen.dart';
 import '../../modules/groups/group_detail_screen.dart';
 import '../../modules/groups/group_list.dart';
+import '../../core/widgets/glass_backdrop.dart';
 import 'app_routes.dart';
 
 /// Route table.
@@ -33,7 +34,14 @@ class AppPages {
 
   static const String initial = AppRoutes.splash;
 
-  static final List<GetPage<dynamic>> routes = [
+  /// Every screen sits on its own glass background (glows + page colour),
+  /// so transparent scaffolds never show the screen underneath while a
+  /// page slides in or out.
+  static final List<GetPage<dynamic>> routes = _routes
+      .map((p) => p.copy(page: () => GlassBackdrop(child: p.page())))
+      .toList();
+
+  static final List<GetPage<dynamic>> _routes = [
     // Public
     GetPage(name: AppRoutes.splash, page: () => const SplashScreen(),
         transition: Transition.fade),

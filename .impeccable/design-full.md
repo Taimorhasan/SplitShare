@@ -99,7 +99,7 @@ Operate app: one-handed, answer "who owes whom" fast. Source of truth: `lib/core
 - **Balance card** `#D5E8B5` with `#1F2A14` text (night `#2C3B1E` / `#D9EDB8`).
 - **Pomegranate** `#B3263E` (night `#FF8E9C`): "you owe", destructive actions, errors.
 - **Saffron** `#E39B17`: only the add button and badges.
-- **Logo / splash**: split coin (saffron + pistachio halves) on espresso `#1C1813`; splash on the same espresso.
+- **Logo / splash**: glass split coin (saffron + pistachio halves with sheen and bright rim) on an espresso `#1C1813` tile with soft pistachio/saffron glows; splash follows the app theme.
 - Neutrals: page `#F6F1E7`, cards `#FFFDF8`, border `#E5DCCB`, text `#23201A` / `#6E6857` (night `#15130F`, `#1F1C16`, `#332E25`, `#F1EBDD`).
 - People get a stable identity colour (`AppColors.forKey`): saffron, indigo, pomegranate, pistachio, plum, teal, terracotta, olive.
 
@@ -115,7 +115,7 @@ Page padding 20. Home: greeting, balance card with split bar, friend cards in a 
 
 ## Elevation & Depth
 
-No card shadows. Cards separate by a lighter fill plus a 1px border. Only sheets and toasts float (`AppShadows.sheet`).
+**Glass, kept smooth.** Every screen sits on `GlassBackdrop` (`lib/core/widgets/glass_backdrop.dart`): the page colour plus three soft glows (pistachio, saffron, pomegranate), painted once and cached. Cards (`AppCard`, `AppIconButton`) are see-through glass (`AppColors.glass`: white 55% light / 8% dark) with a bright edge (`AppColors.glassBorder`). No live blur on cards — the glow behind is already soft, so they read as frosted at zero cost while scrolling. The only live blur (`BackdropFilter`) is the small nav pill. The balance card is tinted glass (its colour at 80% / 72%). Pinned headers, bottom sheets, dialogs and text fields stay solid for readability. No card shadows; only sheets and toasts float (`AppShadows.sheet`).
 
 ## Shapes
 
@@ -132,5 +132,5 @@ Rounded: 10 / 14 / 20, 26 for the balance card and sheets, pills for chips and n
 
 - **Do** read colours from `AppColors` getters at build time (never `const`, never static final).
 - **Do** keep one balance card per screen.
-- **Don't** add gradients, glows, card shadows, emoji icons or eyebrow labels.
+- **Don't** add gradient fills on cards or text, neon glows, card shadows, emoji icons or eyebrow labels. (The soft background glows live only in `GlassBackdrop`.)
 - **Don't** use `Colors.white` on coloured fills; use `AppColors.onPrimary` / `onAccent` so dark mode works.

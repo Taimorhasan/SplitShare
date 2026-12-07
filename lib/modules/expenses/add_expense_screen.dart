@@ -632,7 +632,7 @@ class _AddExpenseScreenState extends State<AddExpenseScreen> {
         if (!didPop) _attemptPop();
       },
       child: Scaffold(
-        backgroundColor: AppColors.background,
+        backgroundColor: Colors.transparent,
         appBar: AppTopBar(
           title: _isEdit ? 'Edit expense' : 'Add expense',
           onBack: _attemptPop,

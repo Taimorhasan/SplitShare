@@ -48,7 +48,7 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
     final illustration =
         (MediaQuery.sizeOf(context).height * 0.22).clamp(140.0, 200.0);
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: Colors.transparent,
       appBar: const AppTopBar(title: 'Reset password'),
       body: SafeArea(
         top: false,

@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
 import 'app/routes/app_pages.dart';
+import 'controllers/payment_request_controller.dart';
 import 'controllers/auth_controller.dart';
 import 'controllers/expense_controller.dart';
 import 'controllers/friend_controller.dart';
@@ -100,6 +101,7 @@ void registerControllers() {
   Get.put(NotificationController(), permanent: true);
   Get.put(ShellController(), permanent: true);
   Get.put(TripController(), permanent: true);
+  Get.put(PaymentRequestController(), permanent: true);
 }
 
 class SplitShareApp extends StatelessWidget {

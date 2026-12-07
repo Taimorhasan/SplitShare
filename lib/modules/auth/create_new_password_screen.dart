@@ -82,7 +82,7 @@ class _CreateNewPasswordScreenState extends State<CreateNewPasswordScreen> {
         (MediaQuery.sizeOf(context).height * 0.22).clamp(140.0, 200.0);
 
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: Colors.transparent,
       appBar: AppTopBar(
         title: 'Check your inbox',
         onBack: () => Get.offAllNamed(AppRoutes.login),

@@ -165,6 +165,23 @@ class AppColors {
   static Color get accent => _p.saffron;
   static Color get onAccent => const Color(0xFF23201A);
 
+  // ---- Glass -------------------------------------------------------------
+  /// See-through card fill over the glow background (frosted look without a
+  /// live blur, so scrolling stays smooth).
+  static Color get glass => _isDark
+      ? const Color(0x14FFFFFF) // white 8%
+      : const Color(0x8CFFFFFF); // white 55%
+
+  /// Bright hairline edge that makes a glass card read as glass.
+  static Color get glassBorder => _isDark
+      ? const Color(0x24FFFFFF) // white 14%
+      : const Color(0xBFFFFFFF); // white 75%
+
+  /// The three soft colour glows behind every screen.
+  static List<Color> get glows => _isDark
+      ? const [Color(0x664E7A2E), Color(0x47A86A10), Color(0x4D7A2434)]
+      : const [Color(0xB3C5E3A0), Color(0x8CF7C978), Color(0x73F3B9C3)];
+
   // ---- Balance card + nav ------------------------------------------------
   static Color get hero => _p.hero;
   static Color get onHero => _p.onHero;

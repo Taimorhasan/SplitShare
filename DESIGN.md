@@ -94,7 +94,7 @@ Fonts: Figtree (total, headline, title, body, label)
 Spacing: xs 4px, sm 8px, md 12px, lg 16px, page 20px, xxl 24px
 Radius: sm 10px, md 14px, lg 20px, xl 26px
 Don't:
-- Don't add gradients, glows, card shadows, emoji icons or eyebrow labels.
+- Don't add gradient fills on cards or text, neon glows, card shadows, emoji icons or eyebrow labels. (The soft background glows of the glass look are the one exception; they live only in `GlassBackdrop`.)
 - Don't use `Colors.white` on coloured fills; use `AppColors.onPrimary` / `onAccent` so dark mode works.
 Do:
 - Do read colours from `AppColors` getters at build time (never `const`, never static final).

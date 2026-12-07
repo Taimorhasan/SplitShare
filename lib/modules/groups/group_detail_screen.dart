@@ -1,9 +1,12 @@
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_contacts/flutter_contacts.dart';
 import 'package:get/get.dart';
 import 'package:share_plus/share_plus.dart';
 
+import '../../controllers/shell_controller.dart';
+import '../../controllers/payment_request_controller.dart';
 import '../../controllers/friend_controller.dart';
 import '../../controllers/trip_controller.dart';
 import '../../core/ui.dart';
@@ -48,7 +51,11 @@ class _TripDetailScreenState extends State<TripDetailScreen> {
       await action();
       if (success != null) AppToast.success(success);
     } catch (e) {
-      AppToast.error(e is TripException ? e.message : AppToast.friendly(e));
+      AppToast.error(e is TripException
+          ? e.message
+          : e is PaymentRequestException
+              ? e.message
+              : AppToast.friendly(e));
     }
   }
 
@@ -114,17 +121,68 @@ class _TripDetailScreenState extends State<TripDetailScreen> {
     );
   }
 
+  /// Whoever receives the money is trusted; whoever sends it needs the
+  /// receiver's OK (when the receiver has the app).
   Future<void> _markPaid(Trip trip, TripTransfer t) async {
+    final me = FirebaseAuth.instance.currentUser?.uid;
+    final to = trip.person(t.toId);
+    final payer = Fmt.firstName(trip.nameOf(t.fromId));
+    final receiver = Fmt.firstName(trip.nameOf(t.toId));
+    final money = _money(trip, t.cents);
+    final requests = PaymentRequestController.to;
+
+    if (to?.uid != null && to!.uid == me) {
+      // I'm the receiver: record it now and let the payer know.
+      final ok = await AppDialogs.confirm(
+        title: 'Did $payer pay you?',
+        message: 'This records that $payer paid you $money. '
+            "$payer will see you settled it.",
+        confirmLabel: 'Yes, I got it',
+        icon: Icons.check_circle_rounded,
+      );
+      if (!ok) return;
+      await _run(() => requests.recordGroupReceived(trip, t),
+          success: 'Payment recorded.');
+      return;
+    }
+
+    if (to?.uid != null) {
+      // The receiver has the app: ask them to confirm.
+      final ok = await AppDialogs.confirm(
+        title: 'Ask $receiver to confirm?',
+        message: '$receiver gets a request to confirm $payer paid $money. '
+            'It counts as soon as they confirm.',
+        confirmLabel: 'Send request',
+        icon: Icons.send_rounded,
+      );
+      if (!ok) return;
+      await _run(() => requests.requestGroupPayment(trip, t),
+          success: 'Sent to $receiver to confirm.');
+      return;
+    }
+
+    // The receiver isn't on SplitShare: record it directly.
     final ok = await AppDialogs.confirm(
       title: 'Mark as paid?',
-      message: '${trip.nameOf(t.fromId)} paid ${trip.nameOf(t.toId)} '
-          '${_money(trip, t.cents)}.',
+      message: '$payer paid $receiver $money.',
       confirmLabel: 'Mark paid',
       icon: Icons.check_circle_rounded,
     );
     if (!ok) return;
     await _run(() => TripController.to.markTransferPaid(trip.id, t),
         success: 'Payment recorded.');
+  }
+
+  /// Only real SplitShare accounts have a profile to open; people added by
+  /// name or from phone contacts don't.
+  VoidCallback? _profileOpener(TripPerson person) {
+    final uid = person.uid;
+    if (uid == null || uid.isEmpty) return null;
+    if (uid == FirebaseAuth.instance.currentUser?.uid) return null;
+    return () => AppNav.openFriend(
+          uid,
+          data: {'name': person.name, 'avatarUrl': person.avatarUrl},
+        );
   }
 
   Future<void> _personMenu(Trip trip, TripPerson person) async {
@@ -267,7 +325,7 @@ class _TripDetailScreenState extends State<TripDetailScreen> {
     final isOwner = TripController.to.isOwner(trip);
 
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: Colors.transparent,
       appBar: AppTopBar(
         title: trip.title,
         subtitle: '${trip.people.length} '
@@ -352,12 +410,43 @@ class _TripDetailScreenState extends State<TripDetailScreen> {
                         Divider(height: 1, thickness: 1, color: AppColors.border),
                       FadeSlideIn(
                         index: i,
-                        child: _TransferCard(
-                          from: trip.person(plan[i].fromId),
-                          to: trip.person(plan[i].toId),
-                          amount: _money(trip, plan[i].cents),
-                          onPaid: () => _markPaid(trip, plan[i]),
-                        ),
+                        child: Obx(() {
+                          final t = plan[i];
+                          final requests = PaymentRequestController.to;
+                          final waiting = requests.pendingFor(trip.id, t.fromId, t.toId);
+                          final incoming = requests.incoming.firstWhereOrNull((r) =>
+                              r.tripId == trip.id &&
+                              r.fromPersonId == t.fromId &&
+                              r.toPersonId == t.toId);
+                          final me = FirebaseAuth.instance.currentUser?.uid;
+                          final to = trip.person(t.toId);
+                          final from = trip.person(t.fromId);
+                          final String label;
+                          if (incoming != null) {
+                            label = 'Confirm';
+                          } else if (to?.uid != null && to!.uid == me) {
+                            label = 'Got it';
+                          } else if (from?.uid != null && from!.uid == me && to?.uid != null) {
+                            label = 'I paid';
+                          } else {
+                            label = 'Mark paid';
+                          }
+                          return _TransferCard(
+                            from: from,
+                            to: to,
+                            amount: _money(trip, t.cents),
+                            actionLabel: label,
+                            waitingFor: waiting == null ? null : Fmt.firstName(to?.name ?? ''),
+                            onCancelWaiting: waiting == null
+                                ? null
+                                : () => _run(() => requests.cancel(waiting),
+                                    success: 'Request withdrawn.'),
+                            onPaid: incoming != null
+                                ? () => _run(() => requests.approve(incoming),
+                                    success: 'Payment confirmed.')
+                                : () => _markPaid(trip, t),
+                          );
+                        }),
                       ),
                     ],
                   ],
@@ -412,6 +501,7 @@ class _TripDetailScreenState extends State<TripDetailScreen> {
                         _collapsed.contains(id) ? _collapsed.remove(id) : _collapsed.add(id);
                       }),
                       onMenu: () => _personMenu(trip, summary[i].person),
+                      onOpenProfile: _profileOpener(summary[i].person),
                       onAddPayment: () => _addPayment(trip, personId: summary[i].person.id),
                     ),
                   ],
@@ -522,8 +612,7 @@ class _TripDetailScreenState extends State<TripDetailScreen> {
         child: Container(
           padding: const EdgeInsets.fromLTRB(AppSpacing.page, 12, AppSpacing.page, 12),
           decoration: BoxDecoration(
-            color: AppColors.background,
-            border: Border(top: BorderSide(color: AppColors.border)),
+            border: Border(top: BorderSide(color: AppColors.glassBorder)),
           ),
           child: AppButton(
             label: 'Add payment',
@@ -572,12 +661,20 @@ class _TransferCard extends StatelessWidget {
   final TripPerson? to;
   final String amount;
   final VoidCallback onPaid;
+  final String actionLabel;
+
+  /// Set while my "I paid" request waits for this person to confirm.
+  final String? waitingFor;
+  final VoidCallback? onCancelWaiting;
 
   const _TransferCard({
     required this.from,
     required this.to,
     required this.amount,
     required this.onPaid,
+    this.actionLabel = 'Mark paid',
+    this.waitingFor,
+    this.onCancelWaiting,
   });
 
   @override
@@ -649,12 +746,52 @@ class _TransferCard extends StatelessWidget {
                 ),
               ),
               const SizedBox(width: 8),
+              if (waitingFor != null)
+                Flexible(
+                  child: Semantics(
+                    button: true,
+                    label: 'Waiting for $waitingFor to confirm. Tap to withdraw.',
+                    excludeSemantics: true,
+                    child: Pressable(
+                      onTap: onCancelWaiting,
+                      child: Container(
+                        padding:
+                            const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+                        decoration: BoxDecoration(
+                          color: AppColors.warningLight,
+                          borderRadius: BorderRadius.circular(AppRadius.pill),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(Icons.hourglass_top_rounded,
+                                size: 15, color: AppColors.warning),
+                            const SizedBox(width: 5),
+                            Flexible(
+                              child: Text(
+                                'Waiting for $waitingFor',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontSize: 12.5,
+                                  fontWeight: FontWeight.w700,
+                                  color: AppColors.warning,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                )
+              else
               SizedBox(
                 height: 36,
                 child: OutlinedButton.icon(
                   onPressed: onPaid,
                   icon: const Icon(Icons.check_rounded, size: 18),
-                  label: const Text('Mark paid'),
+                  label: Text(actionLabel),
                   style: OutlinedButton.styleFrom(
                     foregroundColor: AppColors.primary,
                     side: BorderSide(color: AppColors.border),
@@ -816,6 +953,10 @@ class _PersonBlock extends StatelessWidget {
   final bool expanded;
   final VoidCallback onToggle;
   final VoidCallback onMenu;
+
+  /// Opens this person's profile; null for people without a SplitShare
+  /// account (added by name or from contacts) and for yourself.
+  final VoidCallback? onOpenProfile;
   final VoidCallback onAddPayment;
 
   const _PersonBlock({
@@ -825,6 +966,7 @@ class _PersonBlock extends StatelessWidget {
     required this.expanded,
     required this.onToggle,
     required this.onMenu,
+    this.onOpenProfile,
     required this.onAddPayment,
   });
 
@@ -855,7 +997,18 @@ class _PersonBlock extends StatelessWidget {
               padding: const EdgeInsets.fromLTRB(14, 14, 6, 12),
               child: Row(
                 children: [
-                  AppAvatar(name: p.name, imageUrl: p.avatarUrl, radius: 22),
+                  onOpenProfile == null
+                      ? AppAvatar(name: p.name, imageUrl: p.avatarUrl, radius: 22)
+                      : Semantics(
+                          button: true,
+                          label: "Open ${p.name}'s profile",
+                          excludeSemantics: true,
+                          child: Pressable(
+                            onTap: onOpenProfile,
+                            child: AppAvatar(
+                                name: p.name, imageUrl: p.avatarUrl, radius: 22),
+                          ),
+                        ),
                   const SizedBox(width: 12),
                   Expanded(
                     child: Column(
@@ -894,6 +1047,13 @@ class _PersonBlock extends StatelessWidget {
                       ],
                     ),
                   ),
+                  if (onOpenProfile != null)
+                    IconButton(
+                      tooltip: 'View profile',
+                      onPressed: onOpenProfile,
+                      icon: Icon(Icons.account_circle_outlined,
+                          color: AppColors.primary),
+                    ),
                   IconButton(
                     tooltip: 'Options',
                     onPressed: onMenu,

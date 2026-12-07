@@ -90,7 +90,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     final illustrationSize = (size.height * 0.3).clamp(160.0, 240.0);
 
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: Colors.transparent,
       body: SafeArea(
         child: Column(
           children: [

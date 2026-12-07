@@ -17,6 +17,7 @@ export 'widgets/app_image.dart';
 export 'widgets/app_text_field.dart';
 export 'widgets/app_top_bar.dart';
 export 'widgets/dialogs.dart';
+export 'widgets/glass_backdrop.dart';
 export 'widgets/illustration.dart';
 export 'widgets/balance_card.dart';
 export 'widgets/money.dart';

@@ -3,7 +3,8 @@ import '../app_colors.dart';
 import '../app_theme.dart';
 import 'pressable.dart';
 
-/// A soft card: surface ground with a thin border, no shadow.
+/// A glass card: see-through fill over the glow background with a bright
+/// hairline edge. No live blur, so lists scroll smoothly.
 /// [shadow] is kept for API compatibility and now means "draw the rule".
 class AppCard extends StatelessWidget {
   final Widget child;
@@ -34,12 +35,12 @@ class AppCard extends StatelessWidget {
     final box = Container(
       padding: padding,
       decoration: BoxDecoration(
-        color: gradient == null ? (color ?? AppColors.surface) : null,
+        color: gradient == null ? (color ?? AppColors.glass) : null,
         gradient: gradient,
         borderRadius: BorderRadius.circular(radius),
         border: border ??
             (shadow && gradient == null && color == null
-                ? Border.all(color: AppColors.border)
+                ? Border.all(color: AppColors.glassBorder)
                 : null),
       ),
       child: child,

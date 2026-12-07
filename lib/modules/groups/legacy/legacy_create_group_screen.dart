@@ -204,7 +204,7 @@ class _CreateGroupScreenState extends State<CreateGroupScreen> {
         if (!didPop) _handleBack();
       },
       child: Scaffold(
-        backgroundColor: AppColors.background,
+        backgroundColor: Colors.transparent,
         appBar: AppTopBar(title: 'New group', onBack: _handleBack),
         body: GestureDetector(
           onTap: AppNav.unfocus,

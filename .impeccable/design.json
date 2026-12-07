@@ -1,6 +1,6 @@
 {
   "schemaVersion": 2,
-  "generatedAt": "2026-11-27T09:21:32Z",
+  "generatedAt": "2026-12-07T08:55:48Z",
   "title": "Design System: SplitShare",
   "extensions": {
     "colorMeta": {
@@ -122,10 +122,10 @@
     "northStar": "Chai & Pista",
     "overview": "Warm cream page, soft rounded cards, pistachio for money coming back, pomegranate for money you owe, one saffron add button. Dark mode is the same on roasted-chai brown.",
     "keyCharacteristics": [
-      "Cream and pistachio, no gradients",
+      "Glass cards over soft pistachio/saffron/pomegranate glows",
       "Figtree with tabular figures",
       "One balance card per screen",
-      "Floating dark nav pill"
+      "Floating frosted nav pill"
     ],
     "rules": [
       {
@@ -134,14 +134,14 @@
         "section": "colors"
       },
       {
-        "name": "Fill Not Shadow",
-        "body": "Cards separate by fill and a 1px border.",
-        "section": "elevation"
-      },
-      {
         "name": "Brand Mark",
         "body": "A coin split in two (saffron + pistachio halves, offset) on an espresso #1C1813 tile; the splash uses the same espresso.",
         "section": "colors"
+      },
+      {
+        "name": "Glass, Kept Smooth",
+        "body": "Screens sit on GlassBackdrop (page colour + three soft glows, cached). Cards are see-through glass with a bright edge and no live blur; only the nav pill uses BackdropFilter. Sheets, dialogs, fields and pinned headers stay solid.",
+        "section": "elevation"
       }
     ],
     "dos": [

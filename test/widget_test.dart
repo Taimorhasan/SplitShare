@@ -8,6 +8,7 @@ import 'package:splitshare/controllers/expense_controller.dart';
 import 'package:splitshare/controllers/trip_controller.dart';
 import 'package:splitshare/core/ui.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:splitshare/core/update_checker.dart';
 import 'package:get/get.dart';
 
 Map<String, dynamic> expense({
@@ -382,6 +383,22 @@ void main() {
     testWidgets('AppAvatar falls back to initials', (tester) async {
       await tester.pumpWidget(wrap(const AppAvatar(name: 'Sam Lee')));
       expect(find.text('SL'), findsOneWidget);
+    });
+  });
+
+  group('UpdateChecker version compare', () {
+    test('newer patch, minor and major win', () {
+      expect(UpdateChecker.isNewer('1.0.1', '1.0.0'), isTrue);
+      expect(UpdateChecker.isNewer('1.1.0', '1.0.9'), isTrue);
+      expect(UpdateChecker.isNewer('2.0.0', '1.9.9'), isTrue);
+    });
+    test('compares numbers, not text (1.0.10 > 1.0.9)', () {
+      expect(UpdateChecker.isNewer('1.0.10', '1.0.9'), isTrue);
+    });
+    test('same or older is not an update; build suffix ignored', () {
+      expect(UpdateChecker.isNewer('1.0.0', '1.0.0'), isFalse);
+      expect(UpdateChecker.isNewer('1.0.0', '1.0.1'), isFalse);
+      expect(UpdateChecker.isNewer('1.0.1+5', '1.0.1'), isFalse);
     });
   });
 }

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
+import '../../controllers/payment_request_controller.dart';
 import '../../controllers/expense_controller.dart';
 import '../../controllers/friend_controller.dart';
 import '../../controllers/profile_controller.dart';
@@ -127,7 +128,7 @@ class _SettleUpScreenState extends State<SettleUpScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: Colors.transparent,
       appBar: const AppTopBar(title: 'Settle up', subtitle: 'Friends & groups'),
       body: Obx(() {
         final pref = ProfileController.to.currencyCode.value;
@@ -646,21 +647,42 @@ class _PaymentSheetState extends State<_PaymentSheet> {
     final currency = _currency!;
     setState(() => _busy = 'record');
     try {
-      await _ctrl.recordPayment(
-        friendUid: widget.uid,
-        friendName: widget.name,
-        amount: amount,
-        currencyCode: currency,
-        iPaid: widget.iOwe,
-        note: _noteCtrl.text,
-      );
-      if (!mounted) return;
       final money = Fmt.money(amount, currencyCode: currency);
-      await AppDialogs.success(
-        title: 'Payment recorded',
-        message: widget.iOwe ? 'You paid $_first $money' : '$_first paid you $money',
-      );
+      if (widget.iOwe) {
+        // I paid: $_first confirms it before it counts.
+        await PaymentRequestController.to.requestFriendPayment(
+          friendUid: widget.uid,
+          friendName: widget.name,
+          amount: amount,
+          currencyCode: currency,
+          note: _noteCtrl.text,
+        );
+        if (!mounted) return;
+        await AppDialogs.success(
+          title: 'Sent to $_first',
+          message: "We've asked $_first to confirm they got $money. "
+              'Your balance updates as soon as they do.',
+        );
+      } else {
+        // They paid me: I'm the receiver, so it counts straight away and
+        // $_first is told I settled it from my side.
+        await _ctrl.recordPayment(
+          friendUid: widget.uid,
+          friendName: widget.name,
+          amount: amount,
+          currencyCode: currency,
+          iPaid: false,
+          note: _noteCtrl.text,
+        );
+        if (!mounted) return;
+        await AppDialogs.success(
+          title: 'Payment recorded',
+          message: '$_first paid you $money',
+        );
+      }
       if (mounted) Navigator.of(context).pop();
+    } on PaymentRequestException catch (e) {
+      AppToast.warning(e.message);
     } on ExpenseValidationException catch (e) {
       AppToast.warning(e.message);
     } catch (e) {
@@ -684,6 +706,31 @@ class _PaymentSheetState extends State<_PaymentSheet> {
     );
     if (!ok || !mounted) return;
     setState(() => _busy = 'settle');
+    // If I owe anything, $_first has to confirm first.
+    final iOweSome = all.values.any((v) => v < -0.005);
+    if (iOweSome) {
+      try {
+        final cur = _currency ?? ProfileController.to.currencyCode.value;
+        await PaymentRequestController.to.requestSettleAll(
+          friendUid: widget.uid,
+          friendName: widget.name,
+          amount: (all[cur] ?? 0).abs(),
+          currencyCode: cur,
+        );
+        if (!mounted) return;
+        await AppDialogs.success(
+          title: 'Sent to $_first',
+          message: "We've asked $_first to confirm you're all settled. "
+              "Everything is marked settled as soon as they do.",
+        );
+        if (mounted) Navigator.of(context).pop();
+      } catch (e) {
+        AppToast.error(e is PaymentRequestException ? e.message : AppToast.friendly(e));
+      } finally {
+        if (mounted) setState(() => _busy = null);
+      }
+      return;
+    }
     try {
       final count = await _ctrl.settleUpWithFriend(widget.uid);
       if (!mounted) return;
@@ -854,11 +901,18 @@ class _PaymentSheetState extends State<_PaymentSheet> {
             ),
             const SizedBox(height: 8),
             AppButton(
-              label: 'Record payment',
-              icon: Icons.check_rounded,
+              label: widget.iOwe ? 'I paid · ask $_first to confirm' : '$_first paid me',
+              icon: widget.iOwe ? Icons.send_rounded : Icons.check_rounded,
               variant: AppButtonVariant.success,
               loading: _busy == 'record',
               onPressed: busy && _busy != 'record' ? null : _record,
+            ),
+            const SizedBox(height: 6),
+            Text(
+              widget.iOwe
+                  ? '$_first gets a request in the app. It counts once they confirm.'
+                  : 'Counts straight away. $_first will see you settled it.',
+              style: TextStyle(fontSize: 12.5, color: AppColors.textSecondary),
             ),
             if (!widget.iOwe) ...[
               const SizedBox(height: 10),

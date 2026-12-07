@@ -90,6 +90,26 @@ lib/
 pair is in `settledPairs`. A payment is stored as an expense paid by the sender
 with the receiver's split equal to the amount, so it nets the debt down.
 
+## Releasing an update (no Play Store)
+
+Friends install the APK once; after that the app updates itself from
+**GitHub Releases** on this repo.
+
+1. Raise `version:` in `pubspec.yaml` (e.g. `1.1.0+2` → `1.1.1+3`; both
+   numbers go up).
+2. Run `.\tool\release.ps1` in PowerShell. It builds the APK, names it
+   `SplitShare-v<version>.apk` and opens GitHub's new-release page with the
+   tag `v<version>` filled in.
+3. Drag the APK into **Attach binaries**, write what changed, press
+   **Publish release**.
+
+On start (at most every 6 hours) and from **Profile → Check for updates**,
+the app reads the latest release; if it is newer it offers **Update now**,
+downloads the APK and Android installs it over the old one, keeping all
+data. Updates must be signed with the same key every time — releases are
+signed with this PC's debug key (`%USERPROFILE%\.android\debug.keystore`),
+so keep a backup of that file.
+
 ## Setup
 
 The Firebase config files are **not** in this repository (they contain the

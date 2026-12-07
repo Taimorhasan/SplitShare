@@ -86,8 +86,11 @@ class BalanceCard extends StatelessWidget {
         width: double.infinity,
         padding: const EdgeInsets.fromLTRB(22, 20, 22, 22),
         decoration: BoxDecoration(
-          color: bg,
+          // Tinted glass: the colour block, slightly see-through, with a
+          // bright edge.
+          color: bg.withValues(alpha: AppColors.isDark ? 0.72 : 0.80),
           borderRadius: BorderRadius.circular(AppRadius.xl),
+          border: Border.all(color: AppColors.glassBorder),
         ),
         child: Column(
           crossAxisAlignment: alignment,

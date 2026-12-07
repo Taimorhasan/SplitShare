@@ -1,12 +1,15 @@
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import '../../app/routes/app_routes.dart';
+import '../../controllers/payment_request_controller.dart';
 import '../../controllers/balances.dart';
 import '../../controllers/expense_controller.dart';
 import '../../controllers/trip_controller.dart';
 import '../../controllers/friend_controller.dart';
 import '../../controllers/profile_controller.dart';
 import '../../controllers/shell_controller.dart';
+import '../home/widgets/payment_requests.dart';
 import '../../core/ui.dart';
 import '../expenses/widgets/expense_tile.dart';
 
@@ -139,7 +142,7 @@ class _FriendDetailScreenState extends State<FriendDetailScreen> {
       title: 'Mark group balances as paid?',
       message: v < 0
           ? 'You paid $first ${Fmt.multi(owed, preferred: pref)} for your groups. '
-                'This records it in every group you share.'
+                '$first gets a request to confirm it.'
           : '$first paid you ${Fmt.multi(owed, preferred: pref)} for your groups. '
                 'This records it in every group you share.',
       confirmLabel: 'Mark paid',
@@ -148,12 +151,36 @@ class _FriendDetailScreenState extends State<FriendDetailScreen> {
     if (!ok || !mounted) return;
     setState(() => _settlingTrips = true);
     try {
-      final n = await TripController.to.settleAllWith(_uid);
+      // They paid me → recorded now. I paid them → they confirm first.
+      final me = FirebaseAuth.instance.currentUser?.uid;
+      final requests = PaymentRequestController.to;
+      var recorded = 0, asked = 0;
+      for (final trip in TripController.to.trips.toList()) {
+        final mine = trip.people.firstWhereOrNull((p) => p.uid == me);
+        final theirs = trip.people.firstWhereOrNull((p) => p.uid == _uid);
+        if (mine == null || theirs == null) continue;
+        final pair = trip.pairs.firstWhereOrNull((p) =>
+            (p.aId == mine.id && p.bId == theirs.id) ||
+            (p.aId == theirs.id && p.bId == mine.id));
+        final t = pair?.transfer;
+        if (t == null) continue;
+        if (t.toId == mine.id) {
+          await requests.recordGroupReceived(trip, t);
+          recorded++;
+        } else if (requests.pendingFor(trip.id, t.fromId, t.toId) == null) {
+          await requests.requestGroupPayment(trip, t);
+          asked++;
+        }
+      }
       AppToast.success(
-        n == 0
+        recorded == 0 && asked == 0
             ? 'Nothing left to settle in your groups.'
-            : 'Recorded in $n ${n == 1 ? 'group' : 'groups'}.',
-        title: 'Groups settled',
+            : [
+                if (recorded > 0)
+                  'Recorded in $recorded ${recorded == 1 ? 'group' : 'groups'}',
+                if (asked > 0) 'sent to $first to confirm in $asked',
+              ].join(' · '),
+        title: 'Groups',
       );
     } catch (e) {
       AppToast.error(AppToast.friendly(e));
@@ -300,6 +327,10 @@ class _FriendDetailScreenState extends State<FriendDetailScreen> {
                           iOwe: gross.iOwe,
                           preferred: preferred,
                         ),
+                      ),
+                      PaymentRequestsPanel(
+                        withUid: _uid,
+                        padding: const EdgeInsets.only(top: AppSpacing.lg),
                       ),
                       const SizedBox(height: AppSpacing.lg),
                       FadeSlideIn(index: 2, child: _actions(p, balance)),

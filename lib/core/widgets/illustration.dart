@@ -1,3 +1,4 @@
+import 'dart:ui' as ui;
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import '../app_colors.dart';
@@ -129,18 +130,42 @@ class AppLogo extends StatelessWidget {
 class _SplitCoinPainter extends CustomPainter {
   final Color? background;
   final double cornerRadius;
-  _SplitCoinPainter({required this.background, required this.cornerRadius});
+  final bool drawCoin;
+  _SplitCoinPainter({
+    required this.background,
+    required this.cornerRadius,
+    this.drawCoin = true,
+  });
+
+  /// Espresso tile with the app's soft glows (pistachio top-left, saffron
+  /// lower-right), so the icon sits in the same glass world as the screens.
+  static void paintTile(Canvas canvas, Size size, Color base, double corner) {
+    final s = size.shortestSide;
+    final rrect = RRect.fromRectAndRadius(
+        Offset.zero & size, Radius.circular(s * corner));
+    canvas.save();
+    canvas.clipRRect(rrect);
+    canvas.drawRect(Offset.zero & size, Paint()..color = base);
+    void glow(Offset at, double radius, Color c) => canvas.drawCircle(
+          at,
+          radius,
+          Paint()
+            ..shader = ui.Gradient.radial(at, radius, [c, c.withValues(alpha: 0)]),
+        );
+    glow(Offset(size.width * 0.12, size.height * 0.10), s * 0.78,
+        const Color(0x8C6E9E46)); // pistachio
+    glow(Offset(size.width * 0.95, size.height * 0.92), s * 0.75,
+        const Color(0x80C27A14)); // saffron
+    glow(Offset(size.width * 0.05, size.height * 1.0), s * 0.45,
+        const Color(0x4D8E2A3C)); // pomegranate hint
+    canvas.restore();
+  }
 
   @override
   void paint(Canvas canvas, Size size) {
     final s = size.shortestSide;
-    if (background != null) {
-      canvas.drawRRect(
-        RRect.fromRectAndRadius(
-            Offset.zero & size, Radius.circular(s * cornerRadius)),
-        Paint()..color = background!,
-      );
-    }
+    if (background != null) paintTile(canvas, size, background!, cornerRadius);
+    if (!drawCoin) return;
 
     final c = Offset(size.width / 2, size.height / 2);
     final r = s * 0.30;
@@ -167,21 +192,49 @@ class _SplitCoinPainter extends CustomPainter {
           .shift(_offset(n, dir, gap, lift, side));
     }
 
-    final ring = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = s * 0.018
-      ..color = const Color(0x33000000);
-    void ringOn(int side) {
+    // One glass half: a light-to-deep fill, a soft inner ring, a sheen
+    // across the top and a bright rim — like coloured glass catching light.
+    void glassHalf(int side, Color light, Color deep) {
+      final path = half(side);
+      final b = path.getBounds();
+      canvas.drawPath(
+        path,
+        Paint()
+          ..shader = ui.Gradient.linear(
+              b.topLeft, b.bottomRight, [light, deep]),
+      );
       canvas.save();
-      canvas.clipPath(half(side));
-      canvas.drawCircle(c + _offset(n, dir, gap, lift, side), r * 0.74, ring);
+      canvas.clipPath(path);
+      final centre = c + _offset(n, dir, gap, lift, side);
+      canvas.drawCircle(
+        centre,
+        r * 0.74,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = s * 0.016
+          ..color = const Color(0x2E000000),
+      );
+      // Sheen: a soft white band over the top third.
+      final sheen = Rect.fromLTWH(b.left, b.top, b.width, b.height * 0.48);
+      canvas.drawRect(
+        sheen,
+        Paint()
+          ..shader = ui.Gradient.linear(sheen.topCenter, sheen.bottomCenter,
+              const [Color(0x66FFFFFF), Color(0x00FFFFFF)]),
+      );
       canvas.restore();
+      // Bright rim.
+      canvas.drawPath(
+        path,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = s * 0.012
+          ..color = const Color(0x8CFFFFFF),
+      );
     }
 
-    canvas.drawPath(half(-1), Paint()..color = AppLogo.badge);
-    ringOn(-1);
-    canvas.drawPath(half(1), Paint()..color = AppLogo.pista);
-    ringOn(1);
+    glassHalf(-1, const Color(0xFFFFC659), const Color(0xFFE08E12));
+    glassHalf(1, const Color(0xFFC9E8AE), const Color(0xFF86B865));
   }
 
   static Offset _offset(Offset n, Offset dir, double gap, double lift, int side) =>
@@ -189,5 +242,27 @@ class _SplitCoinPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_SplitCoinPainter old) =>
-      old.background != background || old.cornerRadius != cornerRadius;
+      old.background != background ||
+      old.cornerRadius != cornerRadius ||
+      old.drawCoin != drawCoin;
+}
+
+/// The icon's tile on its own (no coin): the Android adaptive-icon
+/// background layer.
+class AppLogoTile extends StatelessWidget {
+  final double size;
+  const AppLogoTile({super.key, this.size = 72});
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
+        width: size,
+        height: size,
+        child: CustomPaint(
+          painter: _SplitCoinPainter(
+            background: AppLogo.brand,
+            cornerRadius: 0,
+            drawCoin: false,
+          ),
+        ),
+      );
 }

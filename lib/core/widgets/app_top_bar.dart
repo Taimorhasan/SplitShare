@@ -31,7 +31,7 @@ class AppTopBar extends StatelessWidget implements PreferredSizeWidget {
   Widget build(BuildContext context) {
     final canPop = Navigator.of(context).canPop();
     return AppBar(
-      backgroundColor: background ?? AppColors.background,
+      backgroundColor: background ?? Colors.transparent,
       toolbarHeight: 64,
       automaticallyImplyLeading: false,
       titleSpacing: showBack && canPop ? 4 : 20,

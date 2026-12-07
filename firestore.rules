@@ -94,6 +94,44 @@ service cloud.firestore {
     // ---------------- Lain Dain ----------------
     // Standalone trip calculators. Anyone in memberUids (the creator plus
     // SplitShare friends added to the trip) can view and edit it.
+    // Two-sided settle up: the payer asks, the receiver confirms.
+    // Only the two people involved can see a request; only the payer can
+    // create or cancel it; only the receiver can approve or decline it.
+    match /paymentRequests/{requestId} {
+      allow read: if isSignedIn()
+        && (request.auth.uid == resource.data.fromUid
+            || request.auth.uid == resource.data.toUid);
+      allow create: if isSignedIn()
+        && request.resource.data.fromUid == request.auth.uid
+        && request.resource.data.toUid is string
+        && request.resource.data.toUid != request.auth.uid
+        && request.resource.data.participants
+             == [request.auth.uid, request.resource.data.toUid]
+        && request.resource.data.status == 'pending'
+        && request.resource.data.kind in ['friend', 'settleAll', 'group']
+        && request.resource.data.amount is number
+        && request.resource.data.amount >= 0
+        && request.resource.data.amount < 100000000
+        && request.resource.data.currencyCode is string
+        && request.resource.data.note is string
+        && request.resource.data.note.size() <= 200;
+      allow update: if isSignedIn()
+        && resource.data.status in ['pending', 'approved']
+        && changedOnly(['status', 'decidedAt'])
+        && (
+          // Receiver confirms / declines (or puts back to pending when
+          // recording failed right after approving).
+          (request.auth.uid == resource.data.toUid
+            && request.resource.data.status in ['approved', 'declined', 'pending'])
+          ||
+          // Payer withdraws a request that is still waiting.
+          (request.auth.uid == resource.data.fromUid
+            && resource.data.status == 'pending'
+            && request.resource.data.status == 'cancelled')
+        );
+      allow delete: if false;
+    }
+
     match /trips/{tripId} {
       allow read: if isSignedIn()
         && request.auth.uid in resource.data.memberUids;
