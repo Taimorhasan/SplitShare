@@ -45,7 +45,6 @@ app.*.map.json
 /android/app/release
 
 # Personal editor settings (contain machine-specific paths)
-.vscode/settings.json
 
 # Generated web build served locally
 /build/
@@ -59,8 +58,6 @@ macos/Runner/GoogleService-Info.plist
 ios/firebase_app_id_file.json
 macos/firebase_app_id_file.json
 .firebaserc
-.env
-.env.*
 *.keystore
 *.jks
 android/key.properties
@@ -79,3 +76,5 @@ android/key.properties
 .impeccable/mocks/
 .impeccable/questions/
 .impeccable/config.local.json
+config.bat
+node_modules

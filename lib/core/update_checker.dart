@@ -12,8 +12,9 @@ import 'widgets/dialogs.dart';
 
 /// Self-updates for the APK shared outside the Play Store.
 ///
-/// Every release is a **GitHub Release** on this repo with the APK attached
-/// and a tag like `v1.0.3` (matching `version:` in pubspec.yaml). On start
+/// Every release is a **GitHub Release** on this repo with the APK and a
+/// `latest.json` ({version, notes, apk}) attached, tagged like `v1.0.3`
+/// (matching `version:` in pubspec.yaml); `tool/release.ps1` makes both. On start
 /// the app asks GitHub for the latest release; if it is newer than the
 /// installed version, it offers "Update now", which downloads the APK and
 /// lets Android install it over the old one (same signing key = data kept).
@@ -93,7 +94,49 @@ class UpdateChecker {
     }
   }
 
+  /// Reads `latest.json` from the newest release first: a plain file
+  /// download, so it isn't limited like GitHub's API (60 calls an hour per
+  /// internet address — easily used up when many phones share a carrier's
+  /// address). Falls back to the API for releases without the file.
   static Future<_Release?> _latest() async {
+    try {
+      final r = await _fromManifest();
+      if (r != null) return r;
+    } catch (e) {
+      debugPrint('latest.json failed: $e');
+    }
+    return _fromApi();
+  }
+
+  static Future<_Release?> _fromManifest() async {
+    final client = HttpClient()..connectionTimeout = const Duration(seconds: 10);
+    try {
+      final req = await client.getUrl(Uri.parse(
+          'https://github.com/$_owner/$_repo/releases/latest/download/latest.json'));
+      req.headers.set(HttpHeaders.userAgentHeader, 'SplitShare-app');
+      final res = await req.close().timeout(const Duration(seconds: 15));
+      if (res.statusCode != 200) return null;
+      final text = (await res.transform(utf8.decoder).join())
+          .replaceFirst('\uFEFF', ''); // tolerate a byte-order mark
+      final json = jsonDecode(text) as Map<String, dynamic>;
+      final version = (json['version'] ?? '').toString().replaceFirst(RegExp(r'^[vV]'), '');
+      final url = (json['apk'] ?? '').toString();
+      if (version.isEmpty || !_trusted(url)) return null;
+      return _Release(
+        version: version,
+        notes: (json['notes'] ?? '').toString(),
+        apkUrl: url,
+      );
+    } finally {
+      client.close(force: true);
+    }
+  }
+
+  /// Only ever download from this repo's GitHub release files.
+  static bool _trusted(String url) => url.startsWith(
+      'https://github.com/$_owner/$_repo/releases/download/');
+
+  static Future<_Release?> _fromApi() async {
     final client = HttpClient()..connectionTimeout = const Duration(seconds: 10);
     try {
       final req = await client.getUrl(Uri.parse(
@@ -111,11 +154,7 @@ class UpdateChecker {
           .toList();
       if (tag.isEmpty || assets.isEmpty) return null;
       final url = assets.first['browser_download_url'].toString();
-      // Only ever download from this repo's GitHub release files.
-      if (!url.startsWith(
-          'https://github.com/$_owner/$_repo/releases/download/')) {
-        return null;
-      }
+      if (!_trusted(url)) return null;
       return _Release(
         version: tag.replaceFirst(RegExp(r'^[vV]'), ''),
         notes: (json['body'] ?? '').toString(),
